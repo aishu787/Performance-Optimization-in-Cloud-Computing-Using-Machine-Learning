@@ -1,0 +1,180 @@
+import shutil
+from django.shortcuts import render
+from sklearn.model_selection import train_test_split
+from .models import userRegisteredTable
+from django.core.exceptions import ValidationError
+from django.contrib import messages
+
+
+def userRegisterCheck(request):
+    if request.method == "POST":
+        name = request.POST.get("name")
+        email = request.POST.get("email")
+        username = request.POST.get("loginId")
+        mobile = request.POST.get("mobile")
+        password = request.POST.get("password")
+
+        user = userRegisteredTable(
+            name=name,
+            email=email,
+            loginid=username,
+            mobile=mobile,
+            password=password,
+        )
+
+        try:
+            user.full_clean()
+            user.save()
+            messages.success(request, 'registration Successfully done,please wait for admin APPROVAL')
+            return render(request, "userRegisterForm.html")
+        except ValidationError as ve:
+            error_messages = []
+            for field, errors in ve.message_dict.items():
+                for error in errors:
+                    error_messages.append(f"{field.capitalize()}: {error}")
+            return render(request, "userRegisterForm.html", {"messages": error_messages})
+        except Exception as e:
+            return render(request, "userRegisterForm.html", {"messages": [str(e)]})
+
+    return render(request, "userRegisterForm.html")
+
+
+def userLoginCheck(request):
+    if request.method == 'POST':
+        username = request.POST['userUsername']
+        password = request.POST['userPassword']
+
+        try:
+            user = userRegisteredTable.objects.get(loginid=username, password=password)
+            if user.status == 'Active':
+                request.session['id'] = user.id
+                request.session['name'] = user.name
+                request.session['email'] = user.email
+                return render(request, 'users/userHome.html')
+            else:
+                messages.error(request, 'Status not activated please wait for admin approval')
+                return render(request, 'userLoginForm.html')
+        except:
+            messages.error(request, 'Invalid details please enter details carefully or Please Register')
+            return render(request, 'userLoginForm.html')
+    return render(request, 'userLoginForm.html')
+
+
+def userHome(request):
+    if not request.session.get('id'):
+        return render(request, 'userLoginForm.html')
+    return render(request, 'users/userHome.html')
+
+
+import pandas as pd
+import numpy as np
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVR
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import mean_squared_error, r2_score, mean_absolute_error
+import joblib
+
+
+def training(request):
+    if not request.session.get('id'):
+        return render(request, 'userLoginForm.html')
+
+    try:
+        results1 = pd.read_csv(r'media/model_metrics.csv')
+
+        svm_mse = float(results1['SVM_MSE'].iloc[0])
+        svm_r2 = float(results1['SVM_R2'].iloc[0])
+        dt_mse = float(results1['DT_MSE'].iloc[0])
+        dt_r2 = float(results1['DT_R2'].iloc[0])
+
+        # Convert R2 to accuracy-like percentage (clamp 0-100)
+        svm_accuracy = max(0, min(100, round(svm_r2 * 100, 2)))
+        dt_accuracy = max(0, min(100, round(dt_r2 * 100, 2)))
+
+        # RMSE from MSE
+        svm_rmse = round(svm_mse ** 0.5, 4)
+        dt_rmse = round(dt_mse ** 0.5, 4)
+
+        # Best model
+        best_model = "SVM" if svm_mse < dt_mse else "Decision Tree"
+
+        metrics = {
+            'svm_mse': round(svm_mse, 4),
+            'svm_r2': round(svm_r2, 4),
+            'svm_rmse': svm_rmse,
+            'svm_accuracy': svm_accuracy,
+            'dt_mse': round(dt_mse, 4),
+            'dt_r2': round(dt_r2, 4),
+            'dt_rmse': dt_rmse,
+            'dt_accuracy': dt_accuracy,
+            'best_model': best_model,
+        }
+
+        return render(request, 'users/training.html', {'metrics': metrics})
+
+    except Exception as e:
+        return render(request, 'users/training.html', {'error': str(e)})
+
+
+# Load model and scaler once globally
+try:
+    saved_model = joblib.load('media/BestModel_SVM.pkl')
+    model = saved_model['model']
+    scaler = saved_model['scaler']
+    print("Model and scaler loaded successfully.")
+except FileNotFoundError:
+    model = None
+    scaler = None
+    print("Error: 'BestModel_SVM.pkl' not found.")
+except Exception as ex:
+    model = None
+    scaler = None
+    print(f"Error loading model: {ex}")
+
+
+def prediction(request):
+    result = None
+    error = None
+    results_list = []
+
+    if request.method == 'POST':
+        try:
+            if model is None or scaler is None:
+                raise ValueError("Model or scaler not loaded. Please ensure 'BestModel_SVM.pkl' exists in the media folder.")
+
+            # Get values from form input
+            cpu = float(request.POST.get('cpu', 0))
+            memory = float(request.POST.get('memory', 0))
+            network = float(request.POST.get('network', 0))
+            disk = float(request.POST.get('disk', 0))
+
+            # Prepare new input
+            new_data = np.array([[cpu, memory, network, disk]])
+
+            # Normalize input using the scaler
+            new_data_scaled = scaler.transform(new_data)
+
+            # Predict using the model
+            prediction_val = model.predict(new_data_scaled)
+            predicted_latency = round(float(prediction_val[0]), 2)
+
+            results_list = [{
+                "CPU_Usage_percent": cpu,
+                "Memory_Usage_MB": memory,
+                "Network_Usage_MBps": network,
+                "Disk_IO_MBps": disk,
+                "Predicted_Latency_ms": predicted_latency
+            }]
+
+            result = predicted_latency
+
+        except ValueError as ve:
+            error = f"Invalid input: {str(ve)}"
+        except Exception as e:
+            error = str(e)
+
+    return render(request, 'users/prediction.html', {
+        'result': result,
+        'error': error,
+        'results_list': results_list,
+    })

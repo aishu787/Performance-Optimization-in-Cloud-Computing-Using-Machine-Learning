@@ -1,0 +1,412 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Cloud Performance Prediction</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <style>
+    *{box-sizing:border-box;}
+    body{margin:0;font-family:'Roboto',sans-serif;background:#000;color:#00ff00;overflow-x:hidden;}
+
+    /* Navbar */
+    .navbar{position:fixed;top:0;left:0;width:100%;background:#1a1a1a;padding:.8rem 1.5rem;box-shadow:0 4px 10px rgba(0,255,0,.3);z-index:1000;}
+    .nav-container{display:flex;justify-content:space-between;align-items:center;max-width:1200px;margin:0 auto;}
+    .nav-logo{font-size:1.5rem;font-weight:bold;display:flex;align-items:center;gap:6px;color:#00ff00;text-decoration:none;}
+    .nav-menu{display:flex;align-items:center;gap:.8rem;}
+    .nav-btn{color:#00ff00;text-decoration:none;padding:8px 14px;border-radius:20px;transition:background .3s;font-size:.9rem;}
+    .nav-btn:hover{background:#002200;}
+    .menu-toggle{display:none;cursor:pointer;font-size:1.4rem;}
+
+    /* Hero */
+    .hero-section{height:40vh;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;text-align:center;background:#000;overflow:hidden;}
+    #energyCanvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;}
+    .hero-content{position:relative;z-index:1;max-width:800px;padding:2rem;animation:fadeInUp 1.2s ease;}
+    .hero-content h1{font-size:2.4rem;margin-bottom:.5rem;}
+    .hero-content p{font-size:1.05rem;opacity:.85;}
+    @keyframes fadeInUp{from{opacity:0;transform:translateY(30px);}to{opacity:1;transform:translateY(0);}}
+
+    /* Main */
+    .main-content{max-width:960px;margin:3rem auto;padding:0 1.5rem;}
+
+    /* Form card */
+    .form-card{background:#111;border-radius:14px;padding:2rem;margin-bottom:2rem;box-shadow:0 6px 20px rgba(0,255,0,.2);border:1px solid #003300;}
+    .form-card h2{color:#00ff00;font-size:1.3rem;margin:0 0 1.5rem;display:flex;align-items:center;gap:8px;}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-bottom:1.5rem;}
+    .form-group{display:flex;flex-direction:column;gap:.4rem;}
+    .form-group label{color:#aaa;font-size:.9rem;font-weight:500;}
+    .form-group input{background:#0a0a0a;border:1px solid #003300;border-radius:8px;padding:.65rem .9rem;color:#00ff00;font-size:1rem;font-family:'Roboto',sans-serif;outline:none;transition:border-color .3s,box-shadow .3s;width:100%;}
+    .form-group input:focus{border-color:#00ff00;box-shadow:0 0 8px rgba(0,255,0,.3);}
+    .form-group input::placeholder{color:#444;}
+    .submit-btn{display:block;width:100%;padding:.9rem;background:linear-gradient(135deg,#003300,#006600);border:2px solid #00ff00;border-radius:10px;color:#00ff00;font-size:1.1rem;font-weight:700;cursor:pointer;transition:background .3s,box-shadow .3s,transform .2s;}
+    .submit-btn:hover{background:linear-gradient(135deg,#004400,#008800);box-shadow:0 0 20px rgba(0,255,0,.4);transform:translateY(-2px);}
+    .error-box{background:#1a0000;border:1px solid #ff4444;border-radius:10px;padding:1rem 1.2rem;margin-top:1.2rem;color:#ff6666;display:flex;align-items:center;gap:.7rem;}
+
+    /* Result card */
+    .result-card{background:#0a1a0a;border-radius:14px;padding:2rem;margin-bottom:2rem;box-shadow:0 6px 25px rgba(0,255,0,.35);border:2px solid #00ff00;animation:fadeInUp .8s ease;}
+    .result-card h2{color:#00ff00;font-size:1.3rem;margin:0 0 1.2rem;display:flex;align-items:center;gap:8px;}
+    .latency-display{text-align:center;margin:1rem 0 1.2rem;}
+    .latency-value{font-size:3.8rem;font-weight:700;color:#00ffaa;text-shadow:0 0 20px rgba(0,255,170,.5);line-height:1;transition:color .5s;}
+    .latency-unit{font-size:1rem;color:#aaa;margin-top:.4rem;}
+
+    /* Performance banner */
+    .perf-banner{border-radius:10px;padding:.9rem 1.4rem;margin:1rem 0;font-size:1.15rem;font-weight:700;display:flex;align-items:center;gap:10px;transition:all .5s;}
+
+    /* KPI strip */
+    .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1.2rem 0;}
+    .kpi-box{background:#111;border-radius:10px;padding:1rem;text-align:center;border:1px solid #1a3a1a;}
+    .kpi-title{font-size:.78rem;color:#aaa;margin-bottom:.4rem;}
+    .kpi-val{font-size:1rem;font-weight:700;color:#00ff00;}
+
+    /* Explanation */
+    .explanation-card{background:#0d1a0d;border-radius:10px;padding:1.2rem 1.4rem;margin:1.2rem 0;border:1px solid #002800;}
+    .explanation-card h3{color:#00ff00;margin:0 0 .7rem;font-size:1rem;}
+    .explanation-card p{color:#ccc;line-height:1.7;margin:0;font-size:.95rem;}
+
+    /* Recommendations */
+    .reco-card{background:#0d1a0d;border-radius:10px;padding:1.2rem 1.4rem;margin:1.2rem 0;border:1px solid #002800;}
+    .reco-card h3{color:#00ff00;margin:0 0 .8rem;font-size:1rem;}
+    .reco-card ul{margin:0;padding-left:1.3rem;}
+    .reco-card li{color:#bbb;line-height:1.7;font-size:.92rem;margin-bottom:.3rem;}
+
+    /* Input summary table */
+    .result-table{width:100%;border-collapse:collapse;font-size:.93rem;margin-top:.8rem;}
+    .result-table th{background:#003300;color:#00ff00;padding:.75rem 1rem;text-align:left;}
+    .result-table td{padding:.7rem 1rem;border-bottom:1px solid #1a1a1a;color:#ccc;}
+    .result-table tr:last-child td{border-bottom:none;}
+    .result-table td.predicted{color:#00ffaa;font-weight:700;}
+
+    /* Info cards */
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem;}
+    .info-card{background:#111;border-radius:12px;padding:1.5rem;box-shadow:0 4px 15px rgba(0,255,0,.15);border:1px solid #003300;transition:transform .3s;}
+    .info-card:hover{transform:translateY(-3px);}
+    .info-card h3{color:#00ff00;margin:0 0 .8rem;font-size:1.05rem;display:flex;align-items:center;gap:6px;}
+    .info-card ul{margin:0;padding-left:1.2rem;}
+    .info-card li{margin-bottom:.5rem;color:#bbb;line-height:1.5;font-size:.92rem;}
+    .info-card li strong{color:#00ff00;}
+
+    /* Footer */
+    .footer-gradient{background:#111;color:#00ff00;padding:1.5rem 0;text-align:center;margin-top:3rem;border-top:1px solid #003300;}
+    .footer-links{display:flex;justify-content:center;gap:1.5rem;margin-top:.5rem;}
+    .footer-links a{color:#00ff00;text-decoration:none;opacity:.7;}
+    .footer-links a:hover{opacity:1;}
+
+    @media(max-width:768px){
+      .form-grid,.info-grid,.kpi-strip{grid-template-columns:1fr 1fr;}
+      .nav-menu{display:none;flex-direction:column;background:#1a1a1a;position:absolute;top:60px;right:10px;padding:1rem;border-radius:10px;}
+      .menu-toggle{display:block;}
+      .nav-menu.active{display:flex;}
+      .hero-content h1{font-size:1.8rem;}
+      .latency-value{font-size:2.8rem;}
+    }
+    @media(max-width:480px){
+      .form-grid,.info-grid,.kpi-strip{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo"><i class="fas fa-bolt"></i> Cloud Optimization</a>
+      <div class="menu-toggle" id="mobileMenu">☰</div>
+      <div class="nav-menu" id="navMenu">
+        <a href="userHome" class="nav-btn"><i class="fas fa-home"></i> Home</a>
+        <a href="training" class="nav-btn"><i class="fas fa-brain"></i> Training</a>
+        <a href="prediction" class="nav-btn"><i class="fas fa-chart-line"></i> Prediction</a>
+        <a href="log" class="nav-btn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <section class="hero-section">
+    <canvas id="energyCanvas"></canvas>
+    <div class="hero-content">
+      <h1><i class="fas fa-chart-line"></i> Cloud Performance Predictor</h1>
+      <p>Enter live cloud resource metrics to predict service latency and get AI-powered optimization insights.</p>
+    </div>
+  </section>
+
+  <div class="main-content">
+
+    <!-- Prediction Form -->
+    <div class="form-card">
+      <h2><i class="fas fa-sliders-h"></i> Enter Resource Metrics</h2>
+      <form method="POST">
+        {% csrf_token %}
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cpu"><i class="fas fa-microchip"></i> CPU Usage (%)</label>
+            <input type="number" id="cpu" name="cpu" step="0.1" min="0" max="100"
+                   placeholder="e.g. 65.5" value="{{ request.POST.cpu }}" required>
+          </div>
+          <div class="form-group">
+            <label for="memory"><i class="fas fa-memory"></i> Memory Usage (MB)</label>
+            <input type="number" id="memory" name="memory" step="1" min="0"
+                   placeholder="e.g. 4096" value="{{ request.POST.memory }}" required>
+          </div>
+          <div class="form-group">
+            <label for="network"><i class="fas fa-network-wired"></i> Network Usage (MBps)</label>
+            <input type="number" id="network" name="network" step="0.1" min="0"
+                   placeholder="e.g. 25.0" value="{{ request.POST.network }}" required>
+          </div>
+          <div class="form-group">
+            <label for="disk"><i class="fas fa-hdd"></i> Disk I/O (MBps)</label>
+            <input type="number" id="disk" name="disk" step="0.1" min="0"
+                   placeholder="e.g. 10.5" value="{{ request.POST.disk }}" required>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn">
+          <i class="fas fa-rocket"></i>&nbsp; Predict &amp; Analyse
+        </button>
+      </form>
+
+      {% if error %}
+      <div class="error-box">
+        <i class="fas fa-exclamation-circle" style="font-size:1.3rem;flex-shrink:0;"></i>
+        <div><strong>Prediction Error:</strong> {{ error }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Prediction Result -->
+    {% if result is not None %}
+    <div class="result-card">
+      <h2><i class="fas fa-check-circle" style="color:#00ffaa;"></i> Cloud Performance Analysis</h2>
+
+      <div class="latency-display">
+        <div class="latency-value" id="latencyVal">{{ result }}</div>
+        <div class="latency-unit">milliseconds (ms) &mdash; Predicted Service Latency</div>
+      </div>
+
+      <!-- Performance Tier Banner -->
+      <div class="perf-banner" id="perfBanner">
+        <span id="perfIcon"></span>
+        <span id="perfLabel"></span>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-box">
+          <div class="kpi-title"><i class="fas fa-tachometer-alt"></i> Latency</div>
+          <div class="kpi-val">{{ result }} ms</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-title"><i class="fas fa-signal"></i> Status</div>
+          <div class="kpi-val" id="kpiStatus">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-title"><i class="fas fa-shield-alt"></i> SLA</div>
+          <div class="kpi-val" id="kpiSLA">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-title"><i class="fas fa-layer-group"></i> Tier</div>
+          <div class="kpi-val" id="kpiTier">—</div>
+        </div>
+      </div>
+
+      <!-- Explanation -->
+      <div class="explanation-card" id="explanationCard">
+        <h3><i class="fas fa-info-circle"></i> What this means for your Cloud</h3>
+        <p id="explanationText"></p>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="reco-card" id="recoCard">
+        <h3><i class="fas fa-lightbulb"></i> Optimization Recommendations</h3>
+        <ul id="recoList"></ul>
+      </div>
+
+      {% if results_list %}
+      <h3 style="color:#00ff00;margin:1.5rem 0 .6rem;font-size:1rem;"><i class="fas fa-table"></i> Input Summary</h3>
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th><i class="fas fa-microchip"></i> CPU (%)</th>
+            <th><i class="fas fa-memory"></i> Memory (MB)</th>
+            <th><i class="fas fa-network-wired"></i> Network (MBps)</th>
+            <th><i class="fas fa-hdd"></i> Disk I/O (MBps)</th>
+            <th><i class="fas fa-tachometer-alt"></i> Predicted Latency</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in results_list %}
+          <tr>
+            <td>{{ row.CPU_Usage_percent }}</td>
+            <td>{{ row.Memory_Usage_MB }}</td>
+            <td>{{ row.Network_Usage_MBps }}</td>
+            <td>{{ row.Disk_IO_MBps }}</td>
+            <td class="predicted">{{ row.Predicted_Latency_ms }} ms</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+
+    <script>
+    (function(){
+      const latency = {{ result }};
+      let tier, label, icon, color, status, sla, explanation, recos;
+
+      if (latency < 20) {
+        tier='Tier 1'; label='Excellent Performance'; icon='🟢'; color='#00ff88';
+        status='Healthy'; sla='Met  (<20 ms)';
+        explanation='Your cloud environment is running at premium level with a latency of '+latency+' ms. All resources are well within optimal range — ideal for real-time streaming, financial services, and latency-sensitive APIs.';
+        recos=[
+          'Maintain current resource allocation — no immediate changes needed.',
+          'Enable auto-scaling to preserve this performance at peak load.',
+          'Document current configuration as a certified performance baseline.',
+          'Set up continuous monitoring dashboards for early-warning trend detection.',
+        ];
+      } else if (latency < 50) {
+        tier='Tier 2'; label='Good Performance'; icon='🔵'; color='#00c8ff';
+        status='Stable'; sla='Met  (<50 ms)';
+        explanation='Latency of '+latency+' ms is healthy. Most web applications and REST APIs perform well here. Minor resource pressure may exist but the environment is stable and within acceptable SLA thresholds.';
+        recos=[
+          'Review CPU scheduling policies to prevent resource contention.',
+          'Evaluate memory allocation — consider adding RAM if usage exceeds 75%.',
+          'Optimise database queries and enable connection pooling.',
+          'Enable CDN caching to reduce network round-trip times.',
+        ];
+      } else if (latency < 100) {
+        tier='Tier 3'; label='Moderate — Attention Needed'; icon='🟡'; color='#ffc800';
+        status='Degraded'; sla='At Risk  (50–100 ms)';
+        explanation='A latency of '+latency+' ms signals moderate performance degradation. Users of interactive applications will begin noticing delays. This is commonly caused by CPU or memory pressure, network congestion, or insufficient disk I/O throughput.';
+        recos=[
+          'Identify and terminate idle or over-allocated processes.',
+          'Scale horizontally by adding compute nodes to distribute workload.',
+          'Investigate network bottlenecks and apply traffic shaping rules.',
+          'Move high-I/O workloads to SSD-backed storage volumes.',
+          'Review container/VM sizes — upgrade if CPU is consistently above 70%.',
+        ];
+      } else if (latency < 200) {
+        tier='Tier 4'; label='High Latency — Action Required'; icon='🟠'; color='#ff9000';
+        status='Stressed'; sla='Breached  (>100 ms)';
+        explanation='A latency of '+latency+' ms indicates significant system stress. Competing workloads are consuming limited resources. End-user experience is noticeably impacted and SLA agreements are at risk of breach.';
+        recos=[
+          'Immediately scale out compute resources (add VMs or pods).',
+          'Enable load balancing across multiple availability zones.',
+          'Flush application-level caches and restart memory-intensive services.',
+          'Migrate non-critical batch workloads to off-peak hours.',
+          'Provision IOPS-optimised volumes for high disk I/O operations.',
+          'Activate aggressive auto-scaling policies with tighter thresholds.',
+        ];
+      } else {
+        tier='Tier 5'; label='CRITICAL — Immediate Action Required'; icon='🔴'; color='#ff4444';
+        status='Critical'; sla='Severely Breached  (>200 ms)';
+        explanation='A latency of '+latency+' ms is critically high and signals serious infrastructure failure. The cloud environment is under extreme stress and approaching service outage territory. Immediate intervention is mandatory.';
+        recos=[
+          'URGENT: Scale up compute capacity immediately.',
+          'Activate disaster recovery or failover procedures if in place.',
+          'Kill runaway processes consuming excessive CPU or memory.',
+          'Switch to a larger instance type or activate reserved cloud capacity.',
+          'Engage cloud provider support for infrastructure-level investigation.',
+          'Implement circuit breakers to prevent cascading service failures.',
+          'Conduct a root-cause analysis of the resource spike after stabilisation.',
+        ];
+      }
+
+      // Banner
+      const banner=document.getElementById('perfBanner');
+      banner.style.background='linear-gradient(135deg,'+color+'22,'+color+'0a)';
+      banner.style.border='1px solid '+color+'55';
+      banner.style.color=color;
+      document.getElementById('perfIcon').textContent=icon+' ';
+      document.getElementById('perfLabel').textContent=label;
+
+      // KPIs
+      ['kpiStatus','kpiSLA','kpiTier'].forEach(id=>document.getElementById(id).style.color=color);
+      document.getElementById('kpiStatus').textContent=status;
+      document.getElementById('kpiSLA').textContent=sla;
+      document.getElementById('kpiTier').textContent=tier;
+
+      // Explanation
+      document.getElementById('explanationCard').style.borderColor=color+'55';
+      document.getElementById('explanationText').textContent=explanation;
+
+      // Recommendations
+      document.getElementById('recoCard').style.borderColor=color+'55';
+      const ul=document.getElementById('recoList');
+      recos.forEach(r=>{const li=document.createElement('li');li.textContent=r;ul.appendChild(li);});
+
+      // Latency color
+      document.getElementById('latencyVal').style.color=color;
+      document.getElementById('latencyVal').style.textShadow='0 0 20px '+color+'88';
+    })();
+    </script>
+    {% endif %}
+
+    <!-- Info Cards -->
+    <div class="info-grid">
+      <div class="info-card">
+        <h3><i class="fas fa-info-circle"></i> About the Model</h3>
+        <ul>
+          <li><strong>Algorithm:</strong> Support Vector Machine (SVM) with RBF kernel</li>
+          <li><strong>Target:</strong> Service Latency (milliseconds)</li>
+          <li><strong>Features:</strong> CPU, Memory, Network, Disk I/O</li>
+          <li><strong>Accuracy:</strong> ~97% R² Score</li>
+          <li><strong>Preprocessing:</strong> Standard scaling applied</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3><i class="fas fa-keyboard"></i> Input Guidelines</h3>
+        <ul>
+          <li><strong>CPU Usage:</strong> Percentage utilisation (0–100%)</li>
+          <li><strong>Memory:</strong> Used RAM in megabytes (MB)</li>
+          <li><strong>Network:</strong> Throughput in MBps</li>
+          <li><strong>Disk I/O:</strong> Read/write speed in MBps</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3><i class="fas fa-traffic-light"></i> Latency Tiers</h3>
+        <ul>
+          <li><strong style="color:#00ff88;">🟢 &lt;20 ms</strong> — Excellent (Tier 1)</li>
+          <li><strong style="color:#00c8ff;">🔵 20–50 ms</strong> — Good (Tier 2)</li>
+          <li><strong style="color:#ffc800;">🟡 50–100 ms</strong> — Moderate (Tier 3)</li>
+          <li><strong style="color:#ff9000;">🟠 100–200 ms</strong> — High (Tier 4)</li>
+          <li><strong style="color:#ff4444;">🔴 &gt;200 ms</strong> — Critical (Tier 5)</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3><i class="fas fa-cogs"></i> Optimization Areas</h3>
+        <ul>
+          <li><strong>Resource Allocation:</strong> Optimal VM and container sizing</li>
+          <li><strong>Workload Scheduling:</strong> Maximise throughput efficiency</li>
+          <li><strong>Cost Reduction:</strong> Right-size resources intelligently</li>
+          <li><strong>Auto-Scaling:</strong> Demand-driven infrastructure scaling</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer-gradient">
+    <p>&copy; 2026 Cloud Optimization. All rights reserved.</p>
+    <div class="footer-links">
+      <a href="#">About Us</a>
+      <a href="#">Contact</a>
+      <a href="#">Privacy Policy</a>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById("mobileMenu").addEventListener("click",()=>{
+      document.getElementById("navMenu").classList.toggle("active");
+    });
+    // Three.js hero
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1000);
+    const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('energyCanvas'),alpha:true});
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    const geo=new THREE.SphereGeometry(15,32,32);
+    const mat=new THREE.MeshBasicMaterial({color:0x00FF00,wireframe:true});
+    const sphere=new THREE.Mesh(geo,mat);
+    scene.add(sphere);
+    camera.position.z=30;
+    (function animate(){requestAnimationFrame(animate);sphere.rotation.x+=.004;sphere.rotation.y+=.006;renderer.render(scene,camera);})();
+    window.addEventListener('resize',()=>{renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();});
+  </script>
+</body>
+</html>

@@ -1,0 +1,446 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Model Training - Cloud Optimization</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *{box-sizing:border-box;}
+    body{margin:0;font-family:'Roboto',sans-serif;background:#000;color:#00ff00;overflow-x:hidden;}
+
+    /* Navbar */
+    .navbar{position:fixed;top:0;left:0;width:100%;background:#1a1a1a;padding:.8rem 1.5rem;box-shadow:0 4px 10px rgba(0,255,0,.3);z-index:1000;}
+    .nav-container{display:flex;justify-content:space-between;align-items:center;max-width:1200px;margin:0 auto;}
+    .nav-logo{font-size:1.5rem;font-weight:bold;display:flex;align-items:center;gap:6px;color:#00ff00;text-decoration:none;}
+    .nav-menu{display:flex;align-items:center;gap:.8rem;}
+    .nav-btn{color:#00ff00;text-decoration:none;padding:8px 14px;border-radius:20px;transition:background .3s;font-size:.9rem;}
+    .nav-btn:hover{background:#002200;}
+    .menu-toggle{display:none;cursor:pointer;font-size:1.4rem;}
+
+    /* Hero */
+    .hero-section{height:38vh;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;text-align:center;background:#000;overflow:hidden;}
+    #energyCanvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;}
+    .hero-content{position:relative;z-index:1;max-width:800px;padding:2rem;animation:fadeInUp 1.2s ease;}
+    .hero-content h1{font-size:2.4rem;margin-bottom:.5rem;}
+    .hero-content p{font-size:1.05rem;opacity:.85;}
+    @keyframes fadeInUp{from{opacity:0;transform:translateY(30px);}to{opacity:1;transform:translateY(0);}}
+
+    /* Main */
+    .main-content{max-width:1100px;margin:2.5rem auto;padding:0 1.5rem;}
+
+    /* Alerts */
+    .alert{border-radius:12px;padding:1.2rem 1.6rem;margin-bottom:1.8rem;font-size:.97rem;display:flex;align-items:flex-start;gap:12px;}
+    .alert-error{background:#1a0000;border:1px solid #ff4444;color:#ff6666;}
+    .alert-success{background:#001a00;border:1px solid #00aa00;color:#00ff88;}
+    .alert i{font-size:1.3rem;margin-top:2px;flex-shrink:0;}
+
+    /* Train-log */
+    .train-log{background:#0a0a0a;border:1px solid #003300;border-radius:8px;padding:1rem;margin-top:.8rem;font-size:.82rem;color:#aaa;white-space:pre-wrap;max-height:160px;overflow-y:auto;}
+
+    /* Train Again button */
+    .train-btn-wrap{text-align:center;margin-bottom:2rem;}
+    .btn-train{background:linear-gradient(135deg,#003300,#006600);border:2px solid #00ff00;color:#00ff00;padding:.75rem 2.5rem;border-radius:50px;font-size:1rem;font-weight:700;cursor:pointer;transition:all .3s;display:inline-flex;align-items:center;gap:10px;}
+    .btn-train:hover{background:linear-gradient(135deg,#004400,#009900);box-shadow:0 0 20px rgba(0,255,0,.5);}
+    .btn-train:disabled{opacity:.5;cursor:not-allowed;}
+    .spinner{display:none;width:18px;height:18px;border:3px solid #003300;border-top-color:#00ff00;border-radius:50%;animation:spin .8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* Badge */
+    .best-model-badge{text-align:center;margin-bottom:2rem;}
+    .badge{display:inline-block;background:linear-gradient(135deg,#003300,#006600);border:2px solid #00ff00;border-radius:50px;padding:.6rem 2rem;font-size:1.1rem;font-weight:700;box-shadow:0 0 20px rgba(0,255,0,.4);}
+
+    /* Metric cards */
+    .metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2.5rem;}
+    .model-card{background:#111;border-radius:14px;padding:1.8rem;box-shadow:0 6px 20px rgba(0,255,0,.2);border:1px solid #003300;transition:transform .3s,box-shadow .3s;}
+    .model-card:hover{transform:translateY(-4px);box-shadow:0 10px 30px rgba(0,255,0,.35);}
+    .model-card h2{color:#00ff00;font-size:1.3rem;margin:0 0 1.2rem;display:flex;align-items:center;gap:8px;}
+    .metric-row{display:flex;justify-content:space-between;align-items:center;padding:.6rem 0;border-bottom:1px solid #1a1a1a;font-size:.95rem;}
+    .metric-row:last-child{border-bottom:none;}
+    .metric-label{color:#aaa;}
+    .metric-value{font-weight:700;color:#00ff00;}
+    .metric-value.highlight{color:#00ffaa;font-size:1.25rem;}
+    .metric-value.dt{color:#00c8ff;}
+    .metric-value.dt.highlight{color:#00e8ff;font-size:1.25rem;}
+
+    /* Accuracy ring */
+    .accuracy-ring-wrap{display:flex;justify-content:center;margin:.8rem 0 1.2rem;}
+    .accuracy-ring{position:relative;width:120px;height:120px;}
+    .accuracy-ring svg{transform:rotate(-90deg);}
+    .ring-bg{fill:none;stroke:#222;stroke-width:10;}
+    .ring-fill{fill:none;stroke:#00ff00;stroke-width:10;stroke-linecap:round;stroke-dasharray:283;stroke-dashoffset:283;transition:stroke-dashoffset 1.4s ease;}
+    .ring-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:1.05rem;font-weight:700;color:#00ff00;line-height:1.2;}
+    .ring-sub{font-size:.62rem;color:#aaa;font-weight:400;}
+
+    /* Charts */
+    .charts-section{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2.5rem;}
+    .chart-card{background:#111;border-radius:14px;padding:1.5rem;box-shadow:0 6px 20px rgba(0,255,0,.2);border:1px solid #003300;}
+    .chart-card h3{color:#00ff00;margin:0 0 1rem;font-size:1.05rem;display:flex;align-items:center;gap:6px;}
+    .chart-card canvas{width:100% !important;}
+    .chart-card.full{grid-column:1/-1;}
+
+    /* Table */
+    .comparison-card{background:#111;border-radius:14px;padding:1.8rem;margin-bottom:2.5rem;box-shadow:0 6px 20px rgba(0,255,0,.2);border:1px solid #003300;}
+    .comparison-card h2{color:#00ff00;margin:0 0 1.2rem;font-size:1.2rem;}
+    table{width:100%;border-collapse:collapse;font-size:.95rem;}
+    th{background:#003300;color:#00ff00;padding:.8rem 1rem;text-align:left;}
+    td{padding:.75rem 1rem;border-bottom:1px solid #1a1a1a;color:#ccc;}
+    tr:last-child td{border-bottom:none;}
+    tr:hover td{background:#0a0a0a;}
+    td.winner{color:#00ffaa;font-weight:700;}
+
+    /* Footer */
+    .footer-gradient{background:#111;color:#00ff00;padding:1.5rem 0;text-align:center;margin-top:3rem;border-top:1px solid #003300;}
+    .footer-links{display:flex;justify-content:center;gap:1.5rem;margin-top:.5rem;}
+    .footer-links a{color:#00ff00;text-decoration:none;opacity:.7;}
+    .footer-links a:hover{opacity:1;}
+
+    @media(max-width:768px){
+      .metrics-grid,.charts-section{grid-template-columns:1fr;}
+      .nav-menu{display:none;flex-direction:column;background:#1a1a1a;position:absolute;top:60px;right:10px;padding:1rem;border-radius:10px;}
+      .menu-toggle{display:block;}
+      .nav-menu.active{display:flex;}
+      .hero-content h1{font-size:1.8rem;}
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo"><i class="fas fa-bolt"></i> Cloud Optimization</a>
+      <div class="menu-toggle" id="mobileMenu">☰</div>
+      <div class="nav-menu" id="navMenu">
+        <a href="userHome" class="nav-btn"><i class="fas fa-home"></i> Home</a>
+        <a href="training" class="nav-btn"><i class="fas fa-brain"></i> Training</a>
+        <a href="prediction" class="nav-btn"><i class="fas fa-chart-line"></i> Prediction</a>
+        <a href="log" class="nav-btn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <section class="hero-section">
+    <canvas id="energyCanvas"></canvas>
+    <div class="hero-content">
+      <h1><i class="fas fa-brain"></i> Model Training Results</h1>
+      <p>Accuracy, performance metrics and visualizations for SVM and Decision Tree models.</p>
+    </div>
+  </section>
+
+  <div class="main-content">
+
+    <!-- Train Again -->
+    <div class="train-btn-wrap">
+      <form method="POST" action="run_training" id="trainForm">
+        {% csrf_token %}
+        <button type="submit" class="btn-train" id="trainBtn">
+          <div class="spinner" id="trainSpinner"></div>
+          <i class="fas fa-sync-alt" id="trainIcon"></i>
+          Train Again
+        </button>
+      </form>
+    </div>
+
+    {% if train_success %}
+    <div class="alert alert-success">
+      <i class="fas fa-check-circle"></i>
+      <div>
+        <strong>Training completed successfully!</strong>
+        <div class="train-log">{{ train_log }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="alert alert-error">
+      <i class="fas fa-exclamation-triangle"></i>
+      <div><strong>Error:</strong> {{ error }}</div>
+    </div>
+    {% endif %}
+
+    {% if metrics %}
+    <div class="best-model-badge">
+      <div class="badge">
+        <i class="fas fa-trophy" style="color:#ffd700;margin-right:8px;"></i>
+        Best Model: <span style="color:#00ffaa;">{{ metrics.best_model }}</span>
+      </div>
+    </div>
+
+    <!-- Metric Cards -->
+    <div class="metrics-grid">
+      <!-- SVM -->
+      <div class="model-card">
+        <h2><i class="fas fa-robot"></i> Support Vector Machine (SVM)</h2>
+        <div class="accuracy-ring-wrap">
+          <div class="accuracy-ring">
+            <svg viewBox="0 0 100 100" width="120" height="120">
+              <circle class="ring-bg" cx="50" cy="50" r="45"/>
+              <circle class="ring-fill" id="svmRing" cx="50" cy="50" r="45"/>
+            </svg>
+            <div class="ring-text">{{ metrics.svm_accuracy }}%<br><span class="ring-sub">Accuracy</span></div>
+          </div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-percentage"></i> Accuracy</span>
+          <span class="metric-value highlight">{{ metrics.svm_accuracy }}%</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-bullseye"></i> R² Score</span>
+          <span class="metric-value">{{ metrics.svm_r2 }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-ruler"></i> MSE</span>
+          <span class="metric-value">{{ metrics.svm_mse }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-wave-square"></i> RMSE</span>
+          <span class="metric-value">{{ metrics.svm_rmse }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-minus-circle"></i> MAE</span>
+          <span class="metric-value">{{ metrics.svm_mae }}</span>
+        </div>
+      </div>
+
+      <!-- Decision Tree -->
+      <div class="model-card">
+        <h2><i class="fas fa-tree"></i> Decision Tree</h2>
+        <div class="accuracy-ring-wrap">
+          <div class="accuracy-ring">
+            <svg viewBox="0 0 100 100" width="120" height="120">
+              <circle class="ring-bg" cx="50" cy="50" r="45"/>
+              <circle class="ring-fill" id="dtRing" cx="50" cy="50" r="45" style="stroke:#00c8ff;"/>
+            </svg>
+            <div class="ring-text" style="color:#00c8ff;">{{ metrics.dt_accuracy }}%<br><span class="ring-sub">Accuracy</span></div>
+          </div>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-percentage"></i> Accuracy</span>
+          <span class="metric-value dt highlight">{{ metrics.dt_accuracy }}%</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-bullseye"></i> R² Score</span>
+          <span class="metric-value dt">{{ metrics.dt_r2 }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-ruler"></i> MSE</span>
+          <span class="metric-value dt">{{ metrics.dt_mse }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-wave-square"></i> RMSE</span>
+          <span class="metric-value dt">{{ metrics.dt_rmse }}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label"><i class="fas fa-minus-circle"></i> MAE</span>
+          <span class="metric-value dt">{{ metrics.dt_mae }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-section">
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-bar"></i> Accuracy (%)</h3>
+        <canvas id="accBarChart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-pie"></i> Accuracy Share</h3>
+        <canvas id="accDonut" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-bar"></i> MSE Comparison</h3>
+        <canvas id="mseChart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-line"></i> RMSE Comparison</h3>
+        <canvas id="rmseChart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-balance-scale"></i> R² Score</h3>
+        <canvas id="r2Chart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-minus-circle"></i> MAE Comparison</h3>
+        <canvas id="maeChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Comparison Table -->
+    <div class="comparison-card">
+      <h2><i class="fas fa-table"></i> Full Metrics Comparison</h2>
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>SVM</th><th>Decision Tree</th><th>Winner</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Accuracy (%)</td>
+            <td>{{ metrics.svm_accuracy }}%</td>
+            <td>{{ metrics.dt_accuracy }}%</td>
+            <td class="winner">{% if metrics.svm_accuracy >= metrics.dt_accuracy %}SVM{% else %}Decision Tree{% endif %}</td>
+          </tr>
+          <tr>
+            <td>R² Score (higher = better)</td>
+            <td>{{ metrics.svm_r2 }}</td>
+            <td>{{ metrics.dt_r2 }}</td>
+            <td class="winner">{% if metrics.svm_r2 >= metrics.dt_r2 %}SVM{% else %}Decision Tree{% endif %}</td>
+          </tr>
+          <tr>
+            <td>MSE (lower = better)</td>
+            <td>{{ metrics.svm_mse }}</td>
+            <td>{{ metrics.dt_mse }}</td>
+            <td class="winner">{% if metrics.svm_mse <= metrics.dt_mse %}SVM{% else %}Decision Tree{% endif %}</td>
+          </tr>
+          <tr>
+            <td>RMSE (lower = better)</td>
+            <td>{{ metrics.svm_rmse }}</td>
+            <td>{{ metrics.dt_rmse }}</td>
+            <td class="winner">{% if metrics.svm_rmse <= metrics.dt_rmse %}SVM{% else %}Decision Tree{% endif %}</td>
+          </tr>
+          <tr>
+            <td>MAE (lower = better)</td>
+            <td>{{ metrics.svm_mae }}</td>
+            <td>{{ metrics.dt_mae }}</td>
+            <td class="winner">{% if metrics.svm_mae <= metrics.dt_mae %}SVM{% else %}Decision Tree{% endif %}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+
+  <footer class="footer-gradient">
+    <p>&copy; 2026 Cloud Optimization. All rights reserved.</p>
+    <div class="footer-links">
+      <a href="#">About Us</a>
+      <a href="#">Contact</a>
+      <a href="#">Privacy Policy</a>
+    </div>
+  </footer>
+
+  <script>
+    // Mobile nav
+    document.getElementById("mobileMenu").addEventListener("click",()=>{
+      document.getElementById("navMenu").classList.toggle("active");
+    });
+
+    // Train Again – spinner
+    document.getElementById("trainForm").addEventListener("submit",()=>{
+      const btn=document.getElementById("trainBtn");
+      const sp=document.getElementById("trainSpinner");
+      const ic=document.getElementById("trainIcon");
+      btn.disabled=true;
+      sp.style.display="block";
+      ic.style.display="none";
+      btn.childNodes[btn.childNodes.length-1].nodeValue=" Training…";
+    });
+
+    // Three.js hero
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1000);
+    const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('energyCanvas'),alpha:true});
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    const geo=new THREE.SphereGeometry(15,32,32);
+    const mat=new THREE.MeshBasicMaterial({color:0x00FF00,wireframe:true});
+    const sphere=new THREE.Mesh(geo,mat);
+    scene.add(sphere);
+    camera.position.z=30;
+    (function animate(){requestAnimationFrame(animate);sphere.rotation.x+=.004;sphere.rotation.y+=.006;renderer.render(scene,camera);})();
+    window.addEventListener('resize',()=>{renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();});
+
+    {% if metrics %}
+    // Accuracy rings
+    const circumference=2*Math.PI*45;
+    function animateRing(id,pct){
+      const el=document.getElementById(id);
+      if(!el)return;
+      const offset=circumference-(Math.max(0,Math.min(100,pct))/100)*circumference;
+      setTimeout(()=>{el.style.strokeDashoffset=offset;},400);
+    }
+    animateRing('svmRing',{{ metrics.svm_accuracy }});
+    animateRing('dtRing', {{ metrics.dt_accuracy }});
+
+    // Chart defaults
+    Chart.defaults.color='#aaa';
+    const gridCfg={color:'#1a1a1a'};
+    const scalesXY={x:{ticks:{color:'#aaa'},grid:gridCfg},y:{ticks:{color:'#aaa'},grid:gridCfg}};
+    const legendCfg={plugins:{legend:{labels:{color:'#aaa'}}}};
+
+    // 1. Accuracy bar
+    new Chart(document.getElementById('accBarChart'),{
+      type:'bar',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{label:'Accuracy (%)',data:[{{ metrics.svm_accuracy }},{{ metrics.dt_accuracy }}],
+          backgroundColor:['rgba(0,255,0,.65)','rgba(0,200,255,.65)'],
+          borderColor:['#00ff00','#00c8ff'],borderWidth:2,borderRadius:8}]
+      },
+      options:{...legendCfg,scales:{...scalesXY,y:{...scalesXY.y,min:0,max:100}}}
+    });
+
+    // 2. Accuracy donut
+    new Chart(document.getElementById('accDonut'),{
+      type:'doughnut',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{data:[Math.max(.01,{{ metrics.svm_accuracy }}),Math.max(.01,{{ metrics.dt_accuracy }})],
+          backgroundColor:['rgba(0,255,0,.7)','rgba(0,200,255,.7)'],
+          borderColor:['#00ff00','#00c8ff'],borderWidth:2}]
+      },
+      options:{plugins:{legend:{labels:{color:'#aaa'}}},cutout:'58%'}
+    });
+
+    // 3. MSE
+    new Chart(document.getElementById('mseChart'),{
+      type:'bar',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{label:'MSE',data:[{{ metrics.svm_mse }},{{ metrics.dt_mse }}],
+          backgroundColor:['rgba(0,255,0,.6)','rgba(0,200,255,.6)'],
+          borderColor:['#00ff00','#00c8ff'],borderWidth:2,borderRadius:6}]
+      },
+      options:{...legendCfg,scales:scalesXY}
+    });
+
+    // 4. RMSE
+    new Chart(document.getElementById('rmseChart'),{
+      type:'bar',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{label:'RMSE',data:[{{ metrics.svm_rmse }},{{ metrics.dt_rmse }}],
+          backgroundColor:['rgba(0,255,100,.6)','rgba(0,150,255,.6)'],
+          borderColor:['#00ff64','#0096ff'],borderWidth:2,borderRadius:6}]
+      },
+      options:{...legendCfg,scales:scalesXY}
+    });
+
+    // 5. R²
+    new Chart(document.getElementById('r2Chart'),{
+      type:'bar',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{label:'R² Score',data:[{{ metrics.svm_r2 }},{{ metrics.dt_r2 }}],
+          backgroundColor:['rgba(0,255,0,.6)','rgba(255,200,0,.6)'],
+          borderColor:['#00ff00','#ffc800'],borderWidth:2,borderRadius:6}]
+      },
+      options:{...legendCfg,scales:{...scalesXY,y:{...scalesXY.y,min:0,max:1}}}
+    });
+
+    // 6. MAE
+    new Chart(document.getElementById('maeChart'),{
+      type:'bar',
+      data:{
+        labels:['SVM','Decision Tree'],
+        datasets:[{label:'MAE',data:[{{ metrics.svm_mae }},{{ metrics.dt_mae }}],
+          backgroundColor:['rgba(0,255,180,.6)','rgba(255,100,0,.6)'],
+          borderColor:['#00ffb4','#ff6400'],borderWidth:2,borderRadius:6}]
+      },
+      options:{...legendCfg,scales:scalesXY}
+    });
+    {% endif %}
+  </script>
+</body>
+</html>
